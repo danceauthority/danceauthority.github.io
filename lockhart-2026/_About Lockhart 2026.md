@@ -27,3 +27,4 @@
 - 2026-12-05: Built and published on the morning of day 1.
 - 2026-12-05: Added Bike/Walk/Drive. Usage study and ride path now on by default, without the consent pop-up.
 - 2026-12-05: Heads-up pop-up back with Ryan's copy (OK / Turn off); ride path stays on by default.
+- 2026-12-05: Blue "you are here" dot now appears by itself on opening when the phone already allows location, or the rider turned it on before. Turning the location switch off stops this.

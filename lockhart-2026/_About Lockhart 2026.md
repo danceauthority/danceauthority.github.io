@@ -1,0 +1,25 @@
+# About Lockhart 2026
+
+**What this is:** Studio Tourist for Lockhart Open Studios, Sat Dec 5 and Sun Dec 6, 2026, noon to 5 pm. It's a copy of the Austin Studio Tour app (`/ast-2026/`) with Lockhart's studios.
+
+**Live at:** https://danceauthority.github.io/lockhart-2026/
+
+## What's here
+- `index.html`: the app. Same code as `/ast-2026/index.html` as of Dec 5, 2026, with the Lockhart changes below.
+- `data.js`: the 12 studios and 24 artists. Copied by hand from the tour's site (https://lockhartopenstudio.wixsite.com/home) and its Google My Map "LOS 2026" on Dec 5, 2026. The map pins are the organisers' own.
+- `config.js`: the same Firebase project as Austin (`ast-mc`).
+- Icons and `manifest.json`: the home-screen name is "Lockhart Tour".
+
+## How it differs from the Austin app
+- Its phone storage keys start with `los26-` instead of `ast26-`, so the two apps don't share crews or routes on a phone.
+- Crews it lists in the public directory are tagged `tour: los26`, and "Other crews out today" shows only crews with that tag. Study records carry the same tag. The database rules didn't need changing.
+- The map opens on downtown Lockhart.
+- Removed the East side, Family, Drinks/food, Music and Demos filters (Lockhart has no data for them) and the demo crew (its sample data is Austin studios).
+- Artist cards link to the tour site, since there are no per-artist pages.
+
+## Notes
+- Studios #11 (225 Clendenen Ln, Dale) and #12 are about 7 to 8 miles north of downtown. That's a long ride out and back.
+- Only #1, #10 and #11 have street addresses on the tour site. For the others, Apple Maps navigates to the map pin.
+
+## Log
+- 2026-12-05: Built and published on the morning of day 1.

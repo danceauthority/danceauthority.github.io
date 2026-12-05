@@ -419,8 +419,13 @@ function startGps(){
     if(!S._fix){ S._fix=true; if(map) map.setView([S.gps.lat,S.gps.lng],Math.max(map.getZoom(),15)); }
     renderMe(); maybeShare(); nearCheck(); if(S.tab==='route'||S.tab==='stops') renderDrawerSoon();
   },e=>{ log('gps_err',{c:e.code}); if(e.code===1){ stopGps(); locHelp(); } else toast('Can’t get your location right now — still trying'); },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
-  S.gpsOn=true; renderAll();
+  S.gpsOn=true; try{ localStorage.setItem('los26-gps','1'); }catch(e){} renderAll();
 }
+// Show the blue dot whenever this phone already allows location, or the rider turned it on before.
+function autoGps(){ if(!navigator.geolocation||S.gpsOn||DEMO) return; let had=false; try{ had=!!localStorage.getItem('los26-gps'); }catch(e){}
+  const go=()=>{ if(!S.gpsOn){ log('gps_auto'); startGps(); } };
+  if(navigator.permissions&&navigator.permissions.query) navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted'||(r.state==='prompt'&&had)) go(); }).catch(()=>{ if(had) go(); });
+  else if(had) go(); }
 function locHelp(){
   const ua=navigator.userAgent, ios=/iPhone|iPad/.test(ua), crios=/CriOS/.test(ua), android=/Android/.test(ua);
   let steps;
@@ -448,7 +453,7 @@ function installHelp(){
     '<div class="btns" style="margin-top:14px"><button class="btn ghost" data-act="installDone">Close</button></div>');
 }
 function cleanInstallUrl(){ const q=new URLSearchParams(location.search); if(!q.has('hn')&&!q.has('hf')&&!q.has('hl')) return; q.delete('hn'); q.delete('hf'); q.delete('hl'); history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')); }
-function stopGps(){ S._fix=false; if(watchId!=null) navigator.geolocation.clearWatch(watchId); watchId=null; S.gpsOn=false; S.gps=null; stopShare(); renderMe(); renderAll(); }
+function stopGps(){ try{ localStorage.removeItem('los26-gps'); }catch(e){} S._fix=false; if(watchId!=null) navigator.geolocation.clearWatch(watchId); watchId=null; S.gpsOn=false; S.gps=null; stopShare(); renderMe(); renderAll(); }
 const SHK='los26-share';
 function shareMem(v){ try{ v?localStorage.setItem(SHK,JSON.stringify(v)):localStorage.removeItem(SHK); }catch(e){} }
 function startShare(hours,until){ log('share_on',{h:hours,resume:!!until}); if(S.look){ S.look=false; save(); if(C.uid&&S.crew) fbSet('members/'+C.uid,memberRec()); } S.shareOn=true; S.shareUntil=until||Date.now()+hours*3600e3; if(!DEMO) shareMem({crew:S.crew,until:S.shareUntil}); lastShare=null; if(!S.gpsOn) startGps(); maybeShare(true); renderAll(); toast(until?'Still sharing your location with the crew':'Sharing your location with the crew'); }
@@ -1152,7 +1157,7 @@ function fitDemo(){ const pts=Object.values(C.pos).map(p=>[p.lat,p.lng]); plan()
 const urlPlan=new URLSearchParams(location.search).get('plan');
 initMap();
 if(urlPlan){ const p=urlPlan.split(',').map(Number).filter(x=>LOC.has(x)); if(p.length){ S.plan=p; S.visited=[]; save(); setTimeout(()=>toast('Loaded shared route ('+p.length+' stops)'),400); } }
-setDrawer(S.drawer); renderAll(); initCrew();
+setDrawer(S.drawer); renderAll(); initCrew(); setTimeout(autoGps,600);
 log('open',{load:Math.round(performance.now()),ua:(/iPhone|iPad/.test(navigator.userAgent)?'ios':/Android/.test(navigator.userAgent)?'android':'desktop')+'/'+(/CriOS|Chrome/.test(navigator.userAgent)?'chrome':/FxiOS|Firefox/.test(navigator.userAgent)?'firefox':/Safari/.test(navigator.userAgent)?'safari':'other')+(/(FBAN|FBAV|Instagram|Line|GSA)/.test(navigator.userAgent)?'-inapp':''),w:innerWidth,h:innerHeight,standalone:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches),crew:!!S.crew,stops:S.plan.length,urlPlan:!!urlPlan});
 setTimeout(studyNotice,urlCrew&&!S.name?2500:1200);
 window.addEventListener('resize',posBtns);

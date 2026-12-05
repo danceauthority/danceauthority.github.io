@@ -320,7 +320,7 @@ function crewLink(){ return location.origin+location.pathname+'?crew='+S.crew; }
 // Records anonymous app events to Firebase at study/<anonymous id>/<batch>. Nobody can read it from the app;
 // the owner exports it from the Firebase console. Opt-out and ride-path opt-in are stored on the phone.
 const STUDY_KEY='los26-study';
-const ST=(()=>{ try{ return JSON.parse(localStorage.getItem(STUDY_KEY)||'null'); }catch(e){ return null; } })()||{asked:true,on:true,trail:true};
+const ST=(()=>{ try{ return JSON.parse(localStorage.getItem(STUDY_KEY)||'null'); }catch(e){ return null; } })()||{asked:false,on:true,trail:true};
 function studySave(){ try{ localStorage.setItem(STUDY_KEY,JSON.stringify(ST)); }catch(e){} }
 const LOGQ=[]; let logFlushT=null, sessionId=Math.random().toString(36).slice(2,10), tileErr=0;
 function log(e,extra){ if(DEMO||!ST.on||window.AST_PREVIEW) return; const ev=Object.assign({t:Date.now(),e,tab:S.tab},extra||{}); LOGQ.push(ev); if(LOGQ.length>400) LOGQ.splice(0,LOGQ.length-400); if(!logFlushT) logFlushT=setTimeout(flushLog,20000); }
@@ -328,11 +328,10 @@ function flushLog(){ clearTimeout(logFlushT); logFlushT=null; if(!LOGQ.length||!
   const ev=LOGQ.splice(0,LOGQ.length); const key=Date.now()+'-'+Math.random().toString(36).slice(2,6);
   C.fb.db.set(C.fb.db.ref(C.fb.d,'study/'+C.uid+'/'+key),{ts:Date.now(),tour:TOUR,sid:sessionId,crew:S.crew||null,day:S.day,ev}).catch(()=>{ LOGQ.unshift(...ev); if(!logFlushT) logFlushT=setTimeout(flushLog,30000); }); }
 function studyNotice(){
-  if(true||DEMO||window.AST_PREVIEW||ST.asked||!(window.AST_FIREBASE&&window.AST_FIREBASE.apiKey)) return;
+  if(DEMO||window.AST_PREVIEW||ST.asked||!(window.AST_FIREBASE&&window.AST_FIREBASE.apiKey)) return;
   if($('#modal').classList.contains('on')){ setTimeout(studyNotice,2500); return; } // wait until the name prompt etc. is done
-  openModal('<h2 style="font-size:20px">Quick heads-up</h2><p class="small" style="margin:6px 0 0">Ryan is studying how this app gets used today. It records which buttons you tap and when — <b>no names</b>. You can switch this off any time in the ☰ menu.</p>'+
-    '<label class="row" style="margin-top:12px;gap:10px;align-items:flex-start"><input type="checkbox" id="stTrail" style="margin-top:3px"><span class="small">Also save my <b>ride path</b> while I share my location (off unless you tick it)</span></label>'+
-    '<div class="btns" style="margin-top:14px"><button class="btn ghost" data-act="studyNo">Don’t record me</button><button class="btn teal" data-act="studyOk">OK</button></div>');
+  openModal('<h2 style="font-size:20px">Quick heads-up</h2><p class="small" style="margin:6px 0 0">Hi, I’m Ryan. I made this app to coordinate with my friends. No one else owns or operates it, but anyone is welcome to use it.</p><p class="small" style="margin:8px 0 0">I’m recording data to improve it for future versions. It records which buttons you tap and when, and your path while you share your location. <b>No names.</b> You can switch this off any time in the ☰ menu.</p>'+
+    '<div class="btns" style="margin-top:14px"><button class="btn ghost" data-act="studyNo">Turn off</button><button class="btn teal" data-act="studyOk">OK</button></div>');
 }
 window.addEventListener('error',ev=>log('err',{m:String(ev.message||'').slice(0,200),src:String(ev.filename||'').split('/').pop()+':'+(ev.lineno||'')}));
 window.addEventListener('unhandledrejection',ev=>log('err',{m:String((ev.reason&&(ev.reason.code||ev.reason.message))||ev.reason||'').slice(0,200),src:'promise'}));
@@ -1093,7 +1092,7 @@ document.addEventListener('click',e=>{
     case 'approveReq': { const u=t.dataset.u, r=DIR.reqs[u]||{}; fbRaw('joinreq/'+DIR.pub+'/'+u,{name:r.name||'',ts:r.ts||Date.now(),status:'approved',crew:S.crew,by:C.uid}).then(()=>toast((r.name||'They')+' can join now')).catch(()=>toast('Couldn’t approve')); break; }
     case 'declineReq': { const u=t.dataset.u, r=DIR.reqs[u]||{}; fbRaw('joinreq/'+DIR.pub+'/'+u,{name:r.name||'',ts:r.ts||Date.now(),status:'declined',by:C.uid}).catch(()=>{}); break; }
     case 'toggleListed': setPlan({unlisted:!(C.plan&&C.plan.unlisted)}); dirSyncSoon(); break;
-    case 'studyOk': ST.asked=true; ST.on=true; ST.trail=!!($('#stTrail')&&$('#stTrail').checked); studySave(); closeModal(); log('consent',{on:true,trail:ST.trail}); break;
+    case 'studyOk': ST.asked=true; ST.on=true; ST.trail=true; studySave(); closeModal(); log('consent',{on:true,trail:ST.trail}); break;
     case 'studyNo': log('consent',{on:false}); flushLog(); ST.asked=true; ST.on=false; ST.trail=false; studySave(); closeModal(); break;
     case 'studyToggle': ST.on=!ST.on; if(!ST.on) ST.trail=false; ST.asked=true; studySave(); openMenu(); toast(ST.on?'Usage recording on':'Usage recording off'); break;
     case 'trailToggle': ST.trail=!ST.trail; if(ST.trail) ST.on=true; ST.asked=true; studySave(); openMenu(); break;

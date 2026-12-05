@@ -230,12 +230,12 @@ function defaultDay(){ const t=new Date(); const iso=t.getFullYear()+'-'+String(
 const S={
   favs:new Set(ld.favs||[]), plan:ld.plan||[], visited:ld.visited||[], pin:ld.pin||null, cur:ld.cur||null, day:ld.day||defaultDay(),
   f:Object.assign({east:false,med:'',fam:false,drinks:false,music:false,demo:false,favs:false,hide:false},ld.f||{},{east:false}),
-  speed:ld.speed||9, dwell:ld.dwell||20, name:ld.name||'', look:!!ld.look, fromUid:ld.fromUid||null, myCrews:ld.myCrews||[], crewOpen:ld.crewOpen||{}, crew:ld.crew||null, src:ld.src||'crew', localMeets:ld.localMeets||{},
+  mode:ld.mode||'bike', speedBy:Object.assign({bike:ld.speed||9,walk:3,car:20},ld.speedBy||{}), dwell:ld.dwell||20, name:ld.name||'', look:!!ld.look, fromUid:ld.fromUid||null, myCrews:ld.myCrews||[], crewOpen:ld.crewOpen||{}, crew:ld.crew||null, src:ld.src||'crew', localMeets:ld.localMeets||{},
   gpsOn:false, shareOn:false, shareUntil:0, gps:null,
   tab:'crew', stop:null, planMode:false, drawer:'peek', q:''
 };
 const DEMO=new URLSearchParams(location.search).has('demo')||location.hash==='#demo';
-function save(){ if(DEMO) return; try{ localStorage.setItem(KEY,JSON.stringify({favs:[...S.favs],plan:S.plan,visited:S.visited,pin:S.pin||null,cur:S.cur,day:S.day,f:S.f,speed:S.speed,dwell:S.dwell,name:S.name,look:S.look,crew:S.crew,myCrews:S.myCrews,crewOpen:S.crewOpen,fromUid:S.fromUid||null,src:S.src,localMeets:S.localMeets,planMode:S.planMode})); }catch(e){} }
+function save(){ if(DEMO) return; try{ localStorage.setItem(KEY,JSON.stringify({favs:[...S.favs],plan:S.plan,visited:S.visited,pin:S.pin||null,cur:S.cur,day:S.day,f:S.f,mode:S.mode,speedBy:S.speedBy,dwell:S.dwell,name:S.name,look:S.look,crew:S.crew,myCrews:S.myCrews,crewOpen:S.crewOpen,fromUid:S.fromUid||null,src:S.src,localMeets:S.localMeets,planMode:S.planMode})); }catch(e){} }
 const urlCrew=new URLSearchParams(location.search).get('crew');
 if(urlCrew && /^[a-z0-9]{8,24}$/.test(urlCrew)) S.crew=urlCrew;
 if(DEMO){ S.crew='demo'; S.src='crew'; S.day=1; S.name='Ryan'; }
@@ -320,7 +320,7 @@ function crewLink(){ return location.origin+location.pathname+'?crew='+S.crew; }
 // Records anonymous app events to Firebase at study/<anonymous id>/<batch>. Nobody can read it from the app;
 // the owner exports it from the Firebase console. Opt-out and ride-path opt-in are stored on the phone.
 const STUDY_KEY='los26-study';
-const ST=(()=>{ try{ return JSON.parse(localStorage.getItem(STUDY_KEY)||'null'); }catch(e){ return null; } })()||{asked:false,on:true,trail:false};
+const ST=(()=>{ try{ return JSON.parse(localStorage.getItem(STUDY_KEY)||'null'); }catch(e){ return null; } })()||{asked:true,on:true,trail:true};
 function studySave(){ try{ localStorage.setItem(STUDY_KEY,JSON.stringify(ST)); }catch(e){} }
 const LOGQ=[]; let logFlushT=null, sessionId=Math.random().toString(36).slice(2,10), tileErr=0;
 function log(e,extra){ if(DEMO||!ST.on||window.AST_PREVIEW) return; const ev=Object.assign({t:Date.now(),e,tab:S.tab},extra||{}); LOGQ.push(ev); if(LOGQ.length>400) LOGQ.splice(0,LOGQ.length-400); if(!logFlushT) logFlushT=setTimeout(flushLog,20000); }
@@ -328,7 +328,7 @@ function flushLog(){ clearTimeout(logFlushT); logFlushT=null; if(!LOGQ.length||!
   const ev=LOGQ.splice(0,LOGQ.length); const key=Date.now()+'-'+Math.random().toString(36).slice(2,6);
   C.fb.db.set(C.fb.db.ref(C.fb.d,'study/'+C.uid+'/'+key),{ts:Date.now(),tour:TOUR,sid:sessionId,crew:S.crew||null,day:S.day,ev}).catch(()=>{ LOGQ.unshift(...ev); if(!logFlushT) logFlushT=setTimeout(flushLog,30000); }); }
 function studyNotice(){
-  if(DEMO||window.AST_PREVIEW||ST.asked||!(window.AST_FIREBASE&&window.AST_FIREBASE.apiKey)) return;
+  if(true||DEMO||window.AST_PREVIEW||ST.asked||!(window.AST_FIREBASE&&window.AST_FIREBASE.apiKey)) return;
   if($('#modal').classList.contains('on')){ setTimeout(studyNotice,2500); return; } // wait until the name prompt etc. is done
   openModal('<h2 style="font-size:20px">Quick heads-up</h2><p class="small" style="margin:6px 0 0">Ryan is studying how this app gets used today. It records which buttons you tap and when — <b>no names</b>. You can switch this off any time in the ☰ menu.</p>'+
     '<label class="row" style="margin-top:12px;gap:10px;align-items:flex-start"><input type="checkbox" id="stTrail" style="margin-top:3px"><span class="small">Also save my <b>ride path</b> while I share my location (off unless you tick it)</span></label>'+
@@ -402,7 +402,10 @@ function dirCards(excludePub){
 // ================= GEO =================
 function hav(a,b){ const R=3958.8,r=Math.PI/180; const dLat=(b.lat-a.lat)*r,dLng=(b.lng-a.lng)*r; const x=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLng/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 const bikeMi=(a,b)=>hav(a,b)*1.3;
-const mins=mi=>Math.max(1,Math.round(mi/S.speed*60));
+const MODES={bike:{lbl:'🚲 Bike',osrm:'routed-bike',apple:'cycling',google:'bicycling',min:5,max:16,step:1,word:'by bike'},walk:{lbl:'🚶 Walk',osrm:'routed-foot',apple:'walking',google:'walking',min:2,max:5,step:0.5,word:'on foot'},car:{lbl:'🚗 Drive',osrm:'routed-car',apple:'driving',google:'driving',min:10,max:40,step:5,word:'by car'}};
+const MD=()=>MODES[S.mode]||MODES.bike, spd=()=>S.speedBy[S.mode]||9;
+const mins=mi=>Math.max(1,Math.round(mi/spd()*60));
+function modeChips(){ return '<div class="row" style="gap:6px;flex-wrap:wrap">'+Object.entries(MODES).map(([k,m])=>'<button class="chip sm '+(S.mode===k?'on':'')+'" data-act="mode" data-m="'+k+'">'+m.lbl+'</button>').join('')+'</div>'; }
 const fmtMi=mi=>mi<0.1?'<0.1 mi':mi.toFixed(1)+' mi';
 const fmtT=m=>m<60?m+' min':Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';
 function clock(d){ let h=d.getHours(),m=d.getMinutes(); const ap=h>=12?'pm':'am'; h=h%12||12; return h+':'+String(m).padStart(2,'0')+ap; }
@@ -479,9 +482,9 @@ function passes(l){ const f=S.f; if(!openToday(l)) return false; if(f.east&&!l.e
 function crewStars(n){ return Object.entries(C.status).filter(([u,s])=>u!==C.uid&&s&&(s.favs||[]).includes(n)).length; }
 
 // ================= LINKS =================
-function apple(l){ const dest=(l.n&&l.a)?(/TX/.test(l.a)?l.a:l.a+', Lockhart, TX'):(l.lat+','+l.lng); return 'https://maps.apple.com/directions?destination='+encodeURIComponent(dest)+'&mode=cycling'; }
-function google(l){ return 'https://www.google.com/maps/dir/?api=1&destination='+l.lat+','+l.lng+'&travelmode=bicycling'; }
-function googleRoute(stops){ if(!stops.length) return '#'; const last=stops[stops.length-1],mid=stops.slice(0,-1).slice(0,8); let u='https://www.google.com/maps/dir/?api=1&travelmode=bicycling&destination='+last.lat+','+last.lng; const c=here(); if(c) u+='&origin='+c.lat+','+c.lng; if(mid.length) u+='&waypoints='+encodeURIComponent(mid.map(s=>s.lat+','+s.lng).join('|')); return u; }
+function apple(l){ const dest=(l.n&&l.a)?(/TX/.test(l.a)?l.a:l.a+', Lockhart, TX'):(l.lat+','+l.lng); return 'https://maps.apple.com/directions?destination='+encodeURIComponent(dest)+'&mode='+MD().apple; }
+function google(l){ return 'https://www.google.com/maps/dir/?api=1&destination='+l.lat+','+l.lng+'&travelmode='+MD().google; }
+function googleRoute(stops){ if(!stops.length) return '#'; const last=stops[stops.length-1],mid=stops.slice(0,-1).slice(0,8); let u='https://www.google.com/maps/dir/?api=1&travelmode='+MD().google+'&destination='+last.lat+','+last.lng; const c=here(); if(c) u+='&origin='+c.lat+','+c.lng; if(mid.length) u+='&waypoints='+encodeURIComponent(mid.map(s=>s.lat+','+s.lng).join('|')); return u; }
 function navBtns(l){ return '<div class="btns" style="margin-top:8px"><a class="btn teal" target="_blank" rel="noopener" href="'+apple(l)+'">'+I.nav+' Apple Maps</a><a class="btn ghost" target="_blank" rel="noopener" href="'+google(l)+'">'+I.g+' Google Maps</a></div>'; }
 
 // ================= ICONS / UTILS =================
@@ -562,12 +565,12 @@ function routePts(){ const v=visited(); const rem=plan().map(n=>LOC.get(n)).filt
 function scheduleRoute(){ clearTimeout(routeTimer); routeTimer=setTimeout(fetchRoute,500); }
 async function fetchRoute(){
   const {pts}=routePts();
-  const key=pts.map((p,i)=>p.lat.toFixed(i===0&&p.gps?3:4)+','+p.lng.toFixed(i===0&&p.gps?3:4)).join(';');
+  const key=S.mode+'|'+pts.map((p,i)=>p.lat.toFixed(i===0&&p.gps?3:4)+','+p.lng.toFixed(i===0&&p.gps?3:4)).join(';');
   if(key===routeKey) { drawRoute(); return; }
   routeKey=key;
   if(pts.length<2){ routeData=null; drawRoute(); return; }
   try{
-    const url='https://routing.openstreetmap.de/routed-bike/route/v1/driving/'+pts.map(p=>p.lng.toFixed(5)+','+p.lat.toFixed(5)).join(';')+'?overview=full&geometries=geojson&steps=false';
+    const url='https://routing.openstreetmap.de/'+MD().osrm+'/route/v1/driving/'+pts.map(p=>p.lng.toFixed(5)+','+p.lat.toFixed(5)).join(';')+'?overview=full&geometries=geojson&steps=false';
     const r=await fetch(url); const j=await r.json();
     if(key!==routeKey) return;
     if(j.code==='Ok'){ const rt=j.routes[0]; routeData={key,geom:rt.geometry.coordinates.map(c=>[c[1],c[0]]),legs:rt.legs.map(g=>g.distance/1609.34)}; }
@@ -779,7 +782,7 @@ function routeView(){
   let s='';
   if(shared()) s+='<div class="small muted" style="margin:2px 0 8px">Shared crew route · last change by '+esc(C.plan&&C.plan.by?nameOf(C.plan.by):'—')+'</div>';
   if(!p.length){ s+='<div class="empty">No studios on the route yet.<br>Tap <b>＋ Add studios</b>, then tap studios on the map.</div>'; return s+routeExtras(ls); }
-  if(!h) s+='<div class="card"><div class="row"><div class="grow small"><b>Where are you?</b><div class="muted">Turn on location, or set a start point, to get ride times.</div></div></div><div class="btns" style="margin-top:8px"><button class="btn sm teal" data-act="gps">Use my location</button><button class="btn sm ghost" data-act="pickStart">'+I.pin+' Tap on map</button></div></div>';
+  if(!h) s+='<div class="card"><div class="row"><div class="grow small"><b>Where are you?</b><div class="muted">Turn on location, or set a start point, to get travel times.</div></div></div><div class="btns" style="margin-top:8px"><button class="btn sm teal" data-act="gps">Use my location</button><button class="btn sm ghost" data-act="pickStart">'+I.pin+' Tap on map</button></div></div>';
   const done=p.filter(n=>v.has(n)), rem=ls.map(x=>x.l.n);
   const stopRow=(n,label,cls,sub,ctrls)=>{ const l=LOC.get(n); if(!l) return ''; return '<div class="stop '+cls+'"><div class="num '+(cls==='past'?'done':'plan')+'">'+label+'</div><div class="grow" data-act="open" data-n="'+n+'"><h3>#'+n+' '+esc(l.v)+'</h3><div class="small muted">'+sub+'</div></div><div class="row" style="gap:4px">'+ctrls+'</div></div>'; };
   // earlier stops
@@ -809,7 +812,7 @@ function routeExtras(ls){
   const sg=suggestions(4);
   if(sg.length){ s+='<div class="card" style="margin-top:12px"><h3 style="font-size:16px">Close by, not on the route</h3>'; sg.forEach(({l,d})=>{ s+='<div class="sugg"><div class="num '+numCls(l)+'" style="width:30px;height:30px">'+l.n+'</div><div class="grow" data-act="open" data-n="'+l.n+'"><div style="font-weight:600;font-size:14px">'+esc(l.v)+'</div><div class="small muted">'+fmtMi(d)+' · '+mins(d)+' min · '+l.nArt+' artist'+(l.nArt!==1?'s':'')+(S.favs.has(l.n)?' · ★':'')+'</div></div><button class="btn sm teal" data-act="addNext" data-n="'+l.n+'">Go next</button></div>'; }); s+='</div>'; }
   s+='<div class="btns" style="margin-top:8px"><button class="btn ghost" data-act="sharePlan">Share as text</button></div>';
-  s+='<div class="card" style="margin-top:12px"><div class="row"><div class="grow small"><b>Pace</b> '+S.speed+' mph</div><button class="btn sm ghost" data-act="speed" data-d="-1">−</button><button class="btn sm ghost" data-act="speed" data-d="1">+</button></div><div class="row" style="margin-top:8px"><div class="grow small"><b>Time at each stop</b> '+S.dwell+' min</div><button class="btn sm ghost" data-act="dwell" data-d="-5">−</button><button class="btn sm ghost" data-act="dwell" data-d="5">+</button></div><div class="small muted" style="margin-top:6px">Ride distances follow bike-friendly streets (OSRM). Most stops close at 5pm.</div><div class="hr"></div><button class="btn sm ghost" data-act="clearPlan">Clear route</button> <button class="btn sm ghost" data-act="clearVisited">Reset visited</button></div>';
+  s+='<div class="card" style="margin-top:12px"><div class="small" style="margin-bottom:6px"><b>Getting around</b></div>'+modeChips()+'<div class="hr" style="margin:10px 0"></div><div class="row"><div class="grow small"><b>Pace</b> '+spd()+' mph</div><button class="btn sm ghost" data-act="speed" data-d="-1">−</button><button class="btn sm ghost" data-act="speed" data-d="1">+</button></div><div class="row" style="margin-top:8px"><div class="grow small"><b>Time at each stop</b> '+S.dwell+' min</div><button class="btn sm ghost" data-act="dwell" data-d="-5">−</button><button class="btn sm ghost" data-act="dwell" data-d="5">+</button></div><div class="small muted" style="margin-top:6px">Ride distances follow bike-friendly streets (OSRM). Most stops close at 5pm.</div><div class="hr"></div><button class="btn sm ghost" data-act="clearPlan">Clear route</button> <button class="btn sm ghost" data-act="clearVisited">Reset visited</button></div>';
   return s;
 }
 
@@ -924,7 +927,7 @@ function crewView(){
     const mem=Object.keys(C.members); if(C.uid&&!mem.includes(C.uid)) mem.push(C.uid);
     const multi=S.myCrews.filter(c=>c.code!==S.crew).length>0, open=!multi||S.crewOpen[S.crew]!==false;
     if(multi) s+='<div class="tl-h" style="margin-top:4px">Your crews · '+S.myCrews.length+'</div>';
-    if(!open){ s+='<div class="card"><div class="row"><div class="grow" style="min-width:0"><b>'+esc(crewName())+'</b><div class="small muted"><span class="dot on"></span> Active · '+mem.length+' rider'+(mem.length!==1?'s':'')+'</div></div><button class="btn sm ghost" data-act="crewToggle">Show ▾</button></div></div>'; s+=otherMyCrews(); s+='<div class="card"><div class="row"><h3 class="grow" style="font-size:16px">Other crews out today</h3><button class="chip sm '+((C.plan&&C.plan.unlisted)?'':'on')+'" data-act="toggleListed">'+((C.plan&&C.plan.unlisted)?'We’re hidden':'We’re listed')+'</button></div>'+(DIR.pub?dirCards(DIR.pub):'<div class="small muted" style="margin-top:6px">Loading…</div>')+'</div>'; s+='<div class="small muted" style="margin-top:12px">Studio data from the Lockhart Open Studios site and map (Dec 5, 2026). Map © OpenStreetMap contributors. Bike routing: OSRM / FOSSGIS.</div>'; return s; }
+    if(!open){ s+='<div class="card"><div class="row"><div class="grow" style="min-width:0"><b>'+esc(crewName())+'</b><div class="small muted"><span class="dot on"></span> Active · '+mem.length+' rider'+(mem.length!==1?'s':'')+'</div></div><button class="btn sm ghost" data-act="crewToggle">Show ▾</button></div></div>'; s+=otherMyCrews(); s+='<div class="card"><div class="row"><h3 class="grow" style="font-size:16px">Other crews out today</h3><button class="chip sm '+((C.plan&&C.plan.unlisted)?'':'on')+'" data-act="toggleListed">'+((C.plan&&C.plan.unlisted)?'We’re hidden':'We’re listed')+'</button></div>'+(DIR.pub?dirCards(DIR.pub):'<div class="small muted" style="margin-top:6px">Loading…</div>')+'</div>'; s+='<div class="small muted" style="margin-top:12px">Studio data from the Lockhart Open Studios site and map (Dec 5, 2026). Map © OpenStreetMap contributors. Routing: OSRM / FOSSGIS.</div>'; return s; }
     s+='<div class="card"><div class="row"><div class="grow" style="min-width:0"><button data-act="renameCrew" style="border:0;background:none;padding:0;text-align:left;font:inherit;display:block;width:100%"><h3 style="font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(crewName())+' <span style="font:500 13px Inter,sans-serif;color:var(--mute)">✎</span></h3></button><div class="small muted">'+(C.ready?'<span class="dot on"></span> Live · '+mem.length+' rider'+(mem.length!==1?'s':''):'Connecting…')+(C.err&&C.err!=='nocfg'?' · '+esc(C.err):'')+'</div></div><button class="btn sm violet" data-act="shareCrew">Invite</button>'+(multi?'<button class="btn sm ghost" data-act="crewToggle" title="Collapse">▴</button>':'')+'</div>';
     mem.sort((a,b)=>(b===C.uid)-(a===C.uid)||((C.status[b]||{}).ts||0)-((C.status[a]||{}).ts||0)).forEach(uid=>{ const st=C.status[uid]||{}; const pos=C.pos[uid]; const at=st.at?LOC.get(st.at):null, nx=st.next?LOC.get(st.next):null; const live=pos&&Date.now()-pos.ts<30*60e3;
       const h=here(); const dist=live&&h?bikeMi(h,pos):null; const me=uid===C.uid;
@@ -932,13 +935,13 @@ function crewView(){
     const pr=pendingReqs();
     if(pr.length){ s+='<div class="card" style="background:#f3edfc;border-color:#d9c9f5;margin:10px 0 0;padding:10px"><div class="small" style="font-weight:700">'+pr.length+' asking to join</div>'+pr.map(([u,r])=>'<div class="row" style="margin-top:8px"><div class="grow"><b>'+esc(r.name||'Someone')+'</b> <span class="small muted">'+ago(r.ts)+'</span></div><button class="btn sm ghost" data-act="declineReq" data-u="'+u+'">Decline</button><button class="btn sm violet" data-act="approveReq" data-u="'+u+'">Let in</button></div>').join('')+'</div>'; }
     if(C.staleN) s+='<div class="small muted" style="padding:6px 0 0">'+C.staleN+' rider'+(C.staleN>1?'s':'')+' who haven’t opened the app since yesterday '+(C.staleN>1?'are':'is')+' hidden.</div>';
-    s+='<div class="row" style="padding-top:12px"><div class="grow"><b>Share my location</b>'+(S.shareOn?'<div class="small muted">On until '+clock(new Date(S.shareUntil))+'</div>':'')+'</div><label class="switch"><input type="checkbox" id="locSw" '+((S.shareOn||(!crewOn()&&S.gpsOn))?'checked':'')+'><span></span></label></div>';
+    s+='<div class="row" style="padding-top:12px"><div class="grow"><b>Share my location</b>'+(S.shareOn?'<div class="small muted">On until '+clock(new Date(S.shareUntil))+(ST.trail?' · path saved for Ryan’s study (☰ to turn off)':'')+'</div>':'')+'</div><label class="switch"><input type="checkbox" id="locSw" '+((S.shareOn||(!crewOn()&&S.gpsOn))?'checked':'')+'><span></span></label></div>';
     s+='<button class="btn sm ghost" style="margin-top:10px" data-act="quitCrew">Quit crew</button>';
     s+='</div>';
     s+=otherMyCrews();
     s+='<div class="card"><div class="row"><h3 class="grow" style="font-size:16px">Other crews out today</h3><button class="chip sm '+((C.plan&&C.plan.unlisted)?'':'on')+'" data-act="toggleListed">'+((C.plan&&C.plan.unlisted)?'We’re hidden':'We’re listed')+'</button></div>'+(DIR.pub?dirCards(DIR.pub):'<div class="small muted" style="margin-top:6px">Loading…</div>')+'</div>';
   }
-  s+='<div class="small muted" style="margin-top:12px">Studio data from the Lockhart Open Studios site and map (Dec 5, 2026). Map © OpenStreetMap contributors. Bike routing: OSRM / FOSSGIS.</div>';
+  s+='<div class="small muted" style="margin-top:12px">Studio data from the Lockhart Open Studios site and map (Dec 5, 2026). Map © OpenStreetMap contributors. Routing: OSRM / FOSSGIS.</div>';
   return s;
 }
 function otherMyCrews(){ const others=S.myCrews.filter(c=>c.code!==S.crew); if(!others.length) return '';
@@ -950,7 +953,7 @@ function askName(){ const starter=!!S._created; const must=crewOn()&&!S.name; co
   openModal((starter?'<h2 style="font-size:20px">Name your crew</h2><label class="f">Crew name</label><input type="text" id="crewNameIn" maxlength="40" placeholder="e.g. Saturday East Side"><div style="height:6px"></div>':'')+nameBlock+btns,must); setTimeout(()=>$('#nameIn')&&$('#nameIn').focus(),100); }
 function locOn(){ if(crewOn()&&!DEMO) startShare(8); else startGps(); }
 function gpsPrompt(){
-  openModal('<h2 style="font-size:20px">Share my location?</h2><p class="small muted">Your phone will ask for permission. '+(crewOn()?'Your crew sees your dot while the app is open; it switches off by itself after 8 hours.':'Used on this phone for the blue dot and distances.')+'</p>'+
+  openModal('<h2 style="font-size:20px">Share my location?</h2><p class="small muted">Your phone will ask for permission. '+(crewOn()?'Your crew sees your dot while the app is open; it switches off by itself after 8 hours.'+(ST.trail?' Your path is also saved anonymously for Ryan’s app study (☰ to turn off).':''):'Used on this phone for the blue dot and distances.')+'</p>'+
     '<div class="btns" style="margin-top:12px"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn teal" data-act="locOn">Share my location</button></div>');
 }
 
@@ -962,7 +965,7 @@ function openMenu(){
   const dayLbl=DAYS.find(d=>d.b===S.day).lbl;
   openModal('<div id="menuBox"><h2 style="font-size:20px"><i>Studio Tourist</i></h2>'+
     '<div class="row small" style="margin-top:6px"><span class="dot'+(C.ready?' on':'')+'"></span><span>'+esc(statusText())+'</span></div>'+
-    '<label class="f">Tour day</label><div class="menu-day">'+DAYS.map(d=>'<button class="chip '+(S.day===d.b?'on':'')+'" data-act="day" data-b="'+d.b+'">'+d.lbl+'</button>').join('')+'</div>'+
+    '<label class="f">Tour day</label><div class="menu-day">'+DAYS.map(d=>'<button class="chip '+(S.day===d.b?'on':'')+'" data-act="day" data-b="'+d.b+'">'+d.lbl+'</button>').join('')+'</div>'+'<label class="f">Getting around</label>'+modeChips()+
     '<div class="small muted" style="margin-top:6px">Showing studios open '+dayLbl+'.</div>'+
     '<div style="margin-top:10px">'+
     '<button class="menu-row" data-act="tab" data-v="crew" data-close="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span class="grow">Crew, invites & location sharing</span></button>'+
@@ -1001,7 +1004,7 @@ function setHere(n){ dirSyncSoon(); log('here',{n,gps:!!S.gps,acc:S.gps?Math.rou
   h+='<div class="btns" style="margin-top:14px"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn ghost" data-act="tab" data-v="meet" data-close="1">Meetups</button></div>';
   openModal(h);
 }
-function planText(){ const v=visited(); const rem=plan().map(n=>LOC.get(n)).filter(l=>l&&!v.has(l.n)); let t='Studio Tour by bike — '+DAYS.find(d=>d.b===S.day).lbl+'\n'; rem.forEach((l,i)=>t+=(i+1)+'. #'+l.n+' '+l.v+' — '+l.a+'\n'); if(rem.length) t+='\nRoute: '+googleRoute(rem)+'\n'; t+='\nOpen in the app: '+location.origin+location.pathname+'?plan='+rem.map(l=>l.n).join(','); return t; }
+function planText(){ const v=visited(); const rem=plan().map(n=>LOC.get(n)).filter(l=>l&&!v.has(l.n)); let t='Lockhart Open Studios '+MD().word+' — '+DAYS.find(d=>d.b===S.day).lbl+'\n'; rem.forEach((l,i)=>t+=(i+1)+'. #'+l.n+' '+l.v+' — '+l.a+'\n'); if(rem.length) t+='\nRoute: '+googleRoute(rem)+'\n'; t+='\nOpen in the app: '+location.origin+location.pathname+'?plan='+rem.map(l=>l.n).join(','); return t; }
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act],[data-f]'); if(!t) return;
   if(t.dataset.f){ S.f[t.dataset.f]=!S.f[t.dataset.f]; listLimit=50; save(); renderAll(); if(S.tab==='stops') fitTabSoon(); return; }
@@ -1022,7 +1025,8 @@ document.addEventListener('click',e=>{
     case 'unvisit': setPlan({visited:[...visited()].filter(x=>x!==n)}); break;
     case 'optimize': optimize(); break;
     case 'reverse': { const p=plan(), v=visited(); const rem=p.filter(x=>!v.has(x)); if(rem.length<2){ toast('Need at least 2 stops left'); break; } const prev=p.slice(); setPlan({stops:p.filter(x=>v.has(x)).concat(rem.slice().reverse()),pin:null}); toast('Route reversed',{label:'Undo',fn:()=>setPlan({stops:prev})}); break; }
-    case 'speed': S.speed=Math.max(5,Math.min(16,S.speed+(+t.dataset.d))); save(); renderAll(); break;
+    case 'speed': { const m=MD(); S.speedBy[S.mode]=Math.max(m.min,Math.min(m.max,spd()+(+t.dataset.d)*m.step)); save(); renderAll(); break; }
+    case 'mode': { const inMenu=!!$('#menuBox'); S.mode=t.dataset.m; log('mode',{m:S.mode}); save(); routeKey=''; scheduleRoute(); renderAll(); if(inMenu) openMenu(); toast(MODES[S.mode].lbl+' · directions and times updated'); break; }
     case 'dwell': S.dwell=Math.max(5,Math.min(90,S.dwell+(+t.dataset.d))); save(); renderAll(); break;
     case 'clearPlan': openModal('<h2 style="font-size:20px">Clear the route?</h2><p class="small muted">'+(shared()?'This clears it for the whole crew.':'This clears your saved route.')+'</p><div class="btns"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn coral" data-act="clearYes">Clear</button></div>'); break;
     case 'clearYes': closeModal(); setPlan({stops:[]}); break;

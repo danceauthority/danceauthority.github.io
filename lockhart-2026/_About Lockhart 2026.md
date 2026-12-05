@@ -16,6 +16,8 @@
 - The map opens on downtown Lockhart.
 - Removed the East side, Family, Drinks/food, Music and Demos filters (Lockhart has no data for them) and the demo crew (its sample data is Austin studios).
 - Artist cards link to the tour site, since there are no per-artist pages.
+- **Getting around:** Bike, Walk or Drive, chosen on the Route tab or in the ☰ menu. The choice changes the route line on the map, travel times (each mode keeps its own pace), and the travel mode passed to Apple and Google Maps.
+- **Usage study and ride path are on by default, with no pop-up.** The ride path is saved only while someone shares their location. One line in the location-sharing prompt, and under the Share my location switch, says so and points to ☰, where both can be turned off.
 
 ## Notes
 - Studios #11 (225 Clendenen Ln, Dale) and #12 are about 7 to 8 miles north of downtown. That's a long ride out and back.
@@ -23,3 +25,4 @@
 
 ## Log
 - 2026-12-05: Built and published on the morning of day 1.
+- 2026-12-05: Added Bike/Walk/Drive. Usage study and ride path now on by default, without the consent pop-up.

@@ -497,7 +497,8 @@ function renderDays(){
       var r = el("div", "acts"); r.style.marginTop = "4px";
       var v = el("button", "vote" + (mineV ? " on" : ""), "+1 · " + votes.length);
       v.addEventListener("click", function(ev){ ev.stopPropagation(); if (!who){ alert("Choose your family next to Day by day first."); return; } send({type:"vote", id:i.id, family:who, on:!mineV}); });
-      r.appendChild(v); r.appendChild(el("span", "muted", fam(i.by).name + (votes.length ? " · " + votes.map(function(x){ return fam(x).name; }).join(", ") : "")));
+      r.appendChild(v); var who2 = [i.by].concat(votes.filter(function(x){ return x !== i.by; }));
+      r.appendChild(el("span", "muted", who2.map(function(x){ return fam(x).name; }).join(", ")));
       e.appendChild(r); body.appendChild(e);
     });
     if (who){

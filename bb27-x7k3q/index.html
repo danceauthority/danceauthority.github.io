@@ -145,7 +145,7 @@ var FAMILIES = [
   {id:"sheffield", name:"Sheffield", color:"#0F6E56"},
   {id:"stuffel", name:"Stuffel", color:"#993556"},
   {id:"yeti", name:"Yeti", color:"#5F5E5A"},
-  {id:"gosling", name:"Gosling", color:"#BA7517"}
+  {id:"gosling", name:"Gosling", full:"Ryan Gosling", color:"#BA7517"}
 ];
 
 var PLACES = {
@@ -714,7 +714,7 @@ function render(){
 
 document.addEventListener("DOMContentLoaded", function(){
   var sel = document.getElementById("who");
-  FAMILIES.forEach(function(f){ var o = document.createElement("option"); o.value = f.id; o.textContent = f.name; sel.appendChild(o); });
+  FAMILIES.forEach(function(f){ var o = document.createElement("option"); o.value = f.id; o.textContent = f.full || f.name; sel.appendChild(o); });
   sel.value = who;
   sel.addEventListener("change", function(){ who = sel.value; LS.set("bb27-who", who); draft = null; render(); });
   initMap();

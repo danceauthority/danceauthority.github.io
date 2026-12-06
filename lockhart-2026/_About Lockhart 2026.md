@@ -28,3 +28,4 @@
 - 2026-12-05: Added Bike/Walk/Drive. Usage study and ride path now on by default, without the consent pop-up.
 - 2026-12-05: Heads-up pop-up back with Ryan's copy (OK / Turn off); ride path stays on by default.
 - 2026-12-05: Blue "you are here" dot now appears by itself on opening when the phone already allows location, or the rider turned it on before. Turning the location switch off stops this.
+- 2026-12-06: After day 1 (Ryan solo): ◎ now just shows you (no sharing pop-up); Studios list puts unvisited studios nearest first with a Go button, visited at the bottom, and a Show me card when location is off; tapping a studio fits you and it on the map with a dashed line and distance. New 'you' marker (Google-style blue dot; your initial in blue when in a crew) is in preview: add ?me2 to the link (?me2=0 turns it off on that phone).

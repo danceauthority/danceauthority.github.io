@@ -742,7 +742,11 @@ document.addEventListener("DOMContentLoaded", function(){
     send({type:"setPlan", family:who, plan:draft}).then(function(ok){ msg.textContent = ok ? "Saved." : ""; if (ok) draft = null; render(); });
   });
   loadDoc();
-  if (API_URL) setInterval(function(){ if (!picking) loadDoc(); }, 60000);
+  if (API_URL) setInterval(function(){
+    var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    var editing = openDay !== null || picking || typing || document.getElementById("planDetails").open;
+    if (!editing) loadDoc();
+  }, 60000);
 });
 </script>
 </body>

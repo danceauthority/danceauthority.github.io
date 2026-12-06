@@ -170,6 +170,8 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:12
 .leaflet-control-attribution{font-size:9px}
 .leaflet-top.leaflet-left{display:none}
 .brand .ev{line-height:1.05}
+.me2{width:22px;height:22px;border-radius:50%;background:#4285F4;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.me-av{background:#4285F4!important;box-shadow:0 0 0 4px rgba(66,133,244,.3),0 1px 4px rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
@@ -417,7 +419,7 @@ function startGps(){
   watchId=navigator.geolocation.watchPosition(p=>{
     S.gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,ts:Date.now()};
     if(!S._fix){ S._fix=true; if(map) map.setView([S.gps.lat,S.gps.lng],Math.max(map.getZoom(),15)); }
-    renderMe(); maybeShare(); nearCheck(); if(S.tab==='route'||S.tab==='stops') renderDrawerSoon();
+    renderMe(); if(S.tab==='stop') drawStopLine(LOC.get(S.stop)); maybeShare(); nearCheck(); if(S.tab==='route'||S.tab==='stops') renderDrawerSoon();
   },e=>{ log('gps_err',{c:e.code}); if(e.code===1){ stopGps(); locHelp(); } else toast('Can’t get your location right now — still trying'); },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
   S.gpsOn=true; try{ localStorage.setItem('los26-gps','1'); }catch(e){} renderAll();
 }
@@ -599,11 +601,14 @@ function renderMe(){
   if(!map) return;
   if(meMk){ map.removeLayer(meMk); meMk=null; } if(meAcc){ map.removeLayer(meAcc); meAcc=null; }
   const h=here(); if(!h) { $('#gpsBtn').classList.toggle('on',S.gpsOn); return; }
-  if(S.gpsOn&&S.gps&&S.gps.acc) meAcc=L.circle([h.lat,h.lng],{radius:S.gps.acc,color:'#2F6FD6',weight:1,fillOpacity:.08,interactive:false}).addTo(map);
-  meMk=L.marker([h.lat,h.lng],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:900,interactive:false}).addTo(map);
+  if(S.gpsOn&&S.gps&&S.gps.acc) meAcc=L.circle([h.lat,h.lng],ME2?{radius:Math.min(S.gps.acc,300),stroke:false,fillColor:'#4285F4',fillOpacity:.15,interactive:false}:{radius:S.gps.acc,color:'#2F6FD6',weight:1,fillOpacity:.08,interactive:false}).addTo(map);
+  const av=ME2&&crewOn()&&!S.look;
+  meMk=L.marker([h.lat,h.lng],{icon:av?L.divIcon({className:'',html:'<div class="mk friend me-av" style="width:30px;height:30px;font-size:13px">'+esc(initial(C.uid||'me'))+'</div>',iconSize:[30,30],iconAnchor:[15,15]}):L.divIcon({className:'',html:'<div class="'+(ME2?'me2':'me')+'"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1200,interactive:false}).addTo(map);
+  if(av) meMk.bindTooltip('You',{permanent:S.tab==='crew',direction:'auto',className:'pt-lbl'});
   $('#gpsBtn').classList.toggle('on',S.gpsOn); $('#gpsBtn').classList.toggle('share',S.shareOn);
   scheduleRoute();
 }
+const ME2=(()=>{ try{ const q=new URLSearchParams(location.search); if(q.has('me2')) localStorage.setItem('los26-me2',q.get('me2')==='0'?'':'1'); return !!localStorage.getItem('los26-me2'); }catch(e){ return false; } })();
 const peopleMap=new Map(); // uid -> {m, key, tipMode}
 function renderMapPeople(){
   if(!map) return;
@@ -686,7 +691,7 @@ function posBtns(){ $('#mapbtns').style.bottom=(Math.min(drawerPx(),window.inner
   d.addEventListener('touchend',end); d.addEventListener('touchcancel',end);
   $('#handle').addEventListener('click',()=>{ if('ontouchstart' in window) return; setDrawer(S.drawer==='full'?'half':S.drawer==='half'?'peek':'half'); });
 })();
-function setTab(t){ const was=S.tab; if(t!=='route'&&t!=='stop') S.planMode=false; if(t!=='stop'){ S.prevTab=t; S.stop=null; } S.tab=t; if(t!=='stop'&&(S.drawer==='full'||(S.drawer==='peek'&&t!=='route'))) setDrawer('half'); renderAll(); $('#dbody').scrollTop=0; if(t==='route'){ S._routeKey=null; setTimeout(scrollToNow,30); } if(t!=='stop'&&(t!==was||was==='stop')) setTimeout(fitTab,280); }
+function setTab(t){ const was=S.tab; if(t!=='stop'&&typeof drawStopLine==='function') drawStopLine(null); if(t!=='route'&&t!=='stop') S.planMode=false; if(t!=='stop'){ S.prevTab=t; S.stop=null; } S.tab=t; if(t!=='stop'&&(S.drawer==='full'||(S.drawer==='peek'&&t!=='route'))) setDrawer('half'); renderAll(); $('#dbody').scrollTop=0; if(t==='route'){ S._routeKey=null; setTimeout(scrollToNow,30); } if(t!=='stop'&&(t!==was||was==='stop')) setTimeout(fitTab,280); }
 let rdT=null; function renderDrawerSoon(){ clearTimeout(rdT); rdT=setTimeout(renderDrawer,120); }
 function navApp(){ try{ return localStorage.getItem('los26-nav')||'google'; }catch(e){ return 'google'; } }
 // "Where am I on the route, what's next": one line under the tabs while the route has stops left
@@ -728,7 +733,9 @@ let qT=null;
 
 // ---- stop view (full descriptions) ----
 function openStop(n){ if(S.tab!=='stop') S.prevTab=S.tab; S.stop=n; S.tab='stop'; if(S.drawer==='peek') setDrawer('half'); const l=LOC.get(n); renderAll(); $('#dbody').scrollTop=0;
+  drawStopLine(l); const h=here(); if(h&&hav(h,l)<20){ map.fitBounds([[h.lat,h.lng],[l.lat,l.lng]],{paddingTopLeft:[50,120],paddingBottomRight:[50,Math.min(drawerPx(),map.getSize().y*0.6)+40],maxZoom:17,animate:true}); return; }
   const y=map.getSize().y; const off=Math.min(drawerPx(),y*0.6)/2; map.panTo(map.unproject(map.project([l.lat,l.lng]).add([0,off-40])),{animate:true}); }
+let stopLine=null; function drawStopLine(l){ if(stopLine){ map.removeLayer(stopLine); stopLine=null; } const h=here(); if(!l||!h||S.tab!=='stop') return; const d=bikeMi(h,l); stopLine=L.polyline([[h.lat,h.lng],[l.lat,l.lng]],{color:'#4285F4',weight:3,dashArray:'6 8',opacity:.85,interactive:false}).addTo(map); stopLine.bindTooltip(fmtMi(d)+' · ~'+mins(d)+' min',{permanent:true,direction:'center',className:'pt-lbl'}); }
 function stopView(l){
   if(!l) return '';
   const fav=S.favs.has(l.n), inPlan=plan().includes(l.n), vis=visited().has(l.n); const h=here(); const d=h?bikeMi(h,l):null;
@@ -830,12 +837,14 @@ function stopsView(){
   let s='<input id="q" type="search" placeholder="Search artists, venues, streets, #numbers…" autocomplete="off"><div class="filters">'+chips.join('')+'</div>';
   const q=S.q.trim().toLowerCase();
   let rows=ALL.filter(stopMatches);
-  if(h) rows.sort((a,b)=>hav(h,a)-hav(h,b)); else rows.sort((a,b)=>(b.nArt-a.nArt)||(a.n-b.n));
+  const vis=visited(); if(h) rows.sort((a,b)=>(vis.has(a.n)-vis.has(b.n))||hav(h,a)-hav(h,b)); else rows.sort((a,b)=>(vis.has(a.n)-vis.has(b.n))||(b.nArt-a.nArt)||(a.n-b.n));
   const total=rows.length;
-  s+='<div class="small muted" style="margin:8px 0 0">'+total+' studios open '+DAYS.find(d=>d.b===S.day).lbl+(f.east?' · East side':'')+(h?' · nearest first':' · biggest first')+'</div>';
+  s+='<div class="small muted" style="margin:8px 0 0">'+total+' studios open '+DAYS.find(d=>d.b===S.day).lbl+(f.east?' · East side':'')+(h?' · nearest to you first':' · biggest first')+'</div>'+(h?'':'<div class="card" style="margin-top:8px"><div class="row"><div class="grow small"><b>Where am I?</b><div class="muted">Show yourself on the map and sort studios by distance from you.</div></div><button class="btn sm teal" data-act="gps">Show me</button></div></div>');
+  let visHead=false;
   if(!total) s+='<div class="empty">No studios match — try clearing a filter.</div>';
   rows.slice(0,listLimit).forEach(l=>{ const fav=S.favs.has(l.n), inP=plan().includes(l.n), d=h?bikeMi(h,l):null;
-    s+='<div class="stop"><div class="num '+numCls(l)+'">'+l.n+'</div><div class="grow" data-act="open" data-n="'+l.n+'"><h3>'+esc(l.v)+'</h3><div class="small muted">'+esc(l.a.replace(/ \d{5}$/,''))+(d!=null?' · '+fmtMi(d)+' · '+mins(d)+' min':'')+'</div><div>'+stopTags(l)+[...l.meds].slice(0,3).map(i=>'<span class="tag">'+esc(M[i])+'</span>').join('')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button class="icon-btn star '+(fav?'on':'')+'" data-act="fav" data-n="'+l.n+'">'+(fav?I.star:I.starO)+'</button><button class="icon-btn add '+(inP?'on':'')+'" data-act="togglePlan" data-n="'+l.n+'">'+(inP?I.check:I.plus)+'</button></div></div>'; });
+    if(vis.has(l.n)&&!visHead){ visHead=true; s+='<div class="small muted" style="margin:14px 0 4px">Already visited</div>'; }
+    s+='<div class="stop"'+(vis.has(l.n)?' style="opacity:.6"':'')+'><div class="num '+numCls(l)+'">'+l.n+'</div><div class="grow" data-act="open" data-n="'+l.n+'"><h3>'+esc(l.v)+'</h3><div class="small muted">'+esc(l.a.replace(/ \d{5}$/,''))+(d!=null?' · '+fmtMi(d)+' · '+mins(d)+' min':'')+'</div><div>'+stopTags(l)+[...l.meds].slice(0,3).map(i=>'<span class="tag">'+esc(M[i])+'</span>').join('')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button class="icon-btn star '+(fav?'on':'')+'" data-act="fav" data-n="'+l.n+'">'+(fav?I.star:I.starO)+'</button><button class="icon-btn add '+(inP?'on':'')+'" data-act="togglePlan" data-n="'+l.n+'">'+(inP?I.check:I.plus)+'</button></div></div>'+(h&&!vis.has(l.n)?'<div style="display:flex;justify-content:flex-end;margin:-4px 0 6px"><a class="btn sm teal" style="flex:none;padding:6px 14px" target="_blank" rel="noopener" href="'+(navApp()==='apple'?apple(l):google(l))+'">'+I.nav+' Go to #'+l.n+'</a></div>':''); });
   if(total>listLimit) s+='<button class="btn ghost block" style="margin-top:10px" data-act="more">Show more ('+(total-listLimit)+')</button>';
   return s;
 }
@@ -1039,7 +1048,7 @@ document.addEventListener('click',e=>{
     case 'more': listLimit+=50; renderDrawer(); break;
     case 'fit': fitRoute(); break;
     case 'filters': setTab('stops'); setDrawer('full'); break;
-    case 'gps': if(S.gpsOn){ map.setView([S.gps?S.gps.lat:29.8815,S.gps?S.gps.lng:-97.6745],Math.max(map.getZoom(),15)); if(S.gps) break; } gpsPrompt(); break;
+    case 'gps': if(S.gpsOn&&S.gps){ map.setView([S.gps.lat,S.gps.lng],Math.max(map.getZoom(),16)); break; } if(!S.gpsOn){ S._fix=false; startGps(); } else toast('Finding you…'); break;
     case 'gpsOn': closeModal(); startGps(); break;
     case 'locOn': closeModal(); locOn(); break;
     case 'renameCrew': { if(!crewOn()) break; openModal('<h2 style="font-size:20px">Crew name</h2><label class="f">Name</label><input type="text" id="crewNameIn" maxlength="40" value="'+esc(C.plan&&C.plan.name||'')+'" placeholder="e.g. Saturday East Side"><div class="btns" style="margin-top:14px"><button class="btn violet" data-act="saveCrewName">Save</button></div>'); break; }
